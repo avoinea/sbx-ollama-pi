@@ -1,16 +1,16 @@
 ---
 name: handoff
-description: Compact the current conversation into a structured handoff folder so a fresh agent can continue the work. Creates docs/<session-slug>/ with README, DECISIONS, PLAN, REPORT, TODO and HANDOFF docs. Use when the user asks for a handoff, invokes /handoff, or asks to summarize the session, write session documentation, or prepare context for the next session/agent.
+description: Compact the current conversation into a structured handoff folder so a fresh agent can continue the work. Creates docs/sessions/<YYYY-MM-DD>-<session-slug>/ with README, DECISIONS, PLAN, REPORT, TODO and HANDOFF docs. Use when the user asks for a handoff, invokes /handoff, or asks to summarize the session, write session documentation, or prepare context for the next session/agent.
 argument-hint: "What will the next session be used for?"
 ---
 
 # Handoff
 
-Create `docs/<session-slug>/` in the current project and write the session docs there. Write in the user's language.
+Create `docs/sessions/<YYYY-MM-DD>-<session-slug>/` in the current project and write the session docs there. Write in English.
 
-- `<session-slug>`: short kebab-case topic, e.g. `gpt6-luna-migration`. Prefix with `YYYY-MM-DD-` only to disambiguate repeated sessions. If the user named a target, use it.
+- `docs/` layout: `projects/<name>/` for long-lived project docs, `sessions/<date>-<slug>/` for per-session work, `archive/<event>/` for closed events.
+- `<session-slug>`: short kebab-case topic, e.g. `2026-11-10-legacy-routes-redirects`. Always date-prefixed. If the user named a target, use it.
 - If the folder exists, read the files first and update/merge; never clobber.
-- Create or update `./docs/handoff-next.md` pointing to the last session handoff.
 
 ## Always create
 
