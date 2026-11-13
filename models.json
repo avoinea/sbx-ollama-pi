@@ -10,7 +10,11 @@
           "contextWindow": 1048576,
           "id": "deepseek-v4.1-flash:1017-cloud",
           "input": ["text", "image"],
-          "reasoning": true,
+          "reasoning": true
+        }
+      ],
+      "modelOverrides": {
+        "deepseek-v4.1-flash:1017-cloud": {
           "thinkingLevelMap": {
             "off": "none",
             "low": "low",
@@ -21,7 +25,7 @@
             "medium": null
           }
         }
-      ]
+      }
     }
   }
 }

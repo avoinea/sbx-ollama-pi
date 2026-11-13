@@ -33,9 +33,17 @@ This single command handles:
 - Installing/updating the `@ollama/pi-web-search` package
 - Launching pi with the configured model
 
-**Note:** `ollama launch pi` does not set `defaultThinkingLevel` in `settings.json`, `reasoning: true` in `models.json`, or `thinkingLevelMap` — all are required for thinking to work. The image pre-seeds these files ([settings.json](./settings.json), [models.json](./models.json)) during build. `ollama launch pi` merges into them on each run, preserving the pre-seeded values.
+**Note:** `ollama launch pi` does not set `defaultThinkingLevel` in `settings.json`, `reasoning: true` in `models.json`, or `thinkingLevelMap` — all are required for thinking to work. The image pre-seeds these files ([settings.json](./settings.json), [models.json](./models.json)) during build. On each run it rewrites the `models` array from Ollama's catalog, keeping only `_launch`, `contextWindow`, `id`, `input` and `reasoning`, so a `thinkingLevelMap` on a model entry is lost and pi clamps `max` down to `high` (pi only offers `xhigh`/`max` to models that map them explicitly). `settings.json` is preserved and a provider-level `modelOverrides` block survives the rewrite, so the map lives there:
 
-The `thinkingLevelMap` in `models.json` maps pi's thinking levels to the model's actual levels. `deepseek-v4.1-flash:1017-cloud` natively supports `off`, `low`, `high` and `max`; `xhigh` is mapped to `max` as well, while `minimal` and `medium` are marked as unsupported.
+```json
+"modelOverrides": {
+  "deepseek-v4.1-flash:1017-cloud": {
+    "thinkingLevelMap": { "off": "none", "low": "low", "high": "high", "xhigh": "max", "max": "max", "minimal": null, "medium": null }
+  }
+}
+```
+
+The `thinkingLevelMap` maps pi's thinking levels to the model's actual levels. `deepseek-v4.1-flash:1017-cloud` natively supports `off`, `low`, `high` and `max`; `xhigh` is mapped to `max` as well, while `minimal` and `medium` are marked as unsupported. Add an override entry for every other model you launch with `xhigh`/`max`.
 
 When you `/quit` pi, you fall back to a bash shell. Run `ollama launch pi` again to relaunch.
 
@@ -103,7 +111,7 @@ my-project/
 └── ...
 ```
 
-When providing a custom `models.json`, make sure to include `"reasoning": true` on models that support thinking, otherwise pi will not enable thinking even with `defaultThinkingLevel` set.
+When providing a custom `models.json`, make sure to include `"reasoning": true` on models that support thinking, otherwise pi will not enable thinking even with `defaultThinkingLevel` set. Put `thinkingLevelMap` under `modelOverrides` (not on the model entry) if you want `xhigh`/`max` to survive `ollama launch pi`.
 
 ### Bundled skills
 
