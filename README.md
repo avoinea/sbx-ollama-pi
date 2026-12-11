@@ -236,10 +236,10 @@ The first connection installs the T3 server inside the sandbox, so it takes a mo
 `sbx` bind-mounts the directory you launch from at its **host absolute path** and exports it as `WORKSPACE_DIR`. The base image also creates an empty `/home/agent/workspace`, which tools that default to it (T3 Code, VS Code) would open as a blank project, so the image points `~/workspace` at `$WORKSPACE_DIR` — a symlink created on the first shell that starts in the sandbox, and the `pi` kits do the same with a `setup.startup` entry. Either path works; a sandbox can be started from any directory, and the project path is simply that directory:
 
 ```bash
-sbx run -t avoinea/sbx-ollama-pi shell ~/sandbox/eea-website
-# inside: cwd and $WORKSPACE_DIR are /Users/you/sandbox/eea-website
+sbx run -t avoinea/sbx-ollama-pi shell ~/sandbox/my-project
+# inside: cwd and $WORKSPACE_DIR are /Users/you/sandbox/my-project
 
-sbx exec shell-eea-website -- printenv WORKSPACE_DIR
+sbx exec shell-my-project -- printenv WORKSPACE_DIR
 ```
 
 Use the same path as the project directory in T3 Code. The auto-launch merges a project `.pi/agent/` from `$WORKSPACE_DIR`, so per-project pi config works from any workspace. Without a workspace argument there is no mount and `WORKSPACE_DIR` is unset; T3 Code still connects, but there is no project to open.
