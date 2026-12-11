@@ -7,6 +7,27 @@ ___
 
 **Note**: Docker also has a `docker sandbox` command that overlaps with `sbx`, but it seems to lag behind in features. I recommend sticking to `sbx`. This FAQ section was especially useful for passing custom environment variables: [How do I set custom environment variables inside a sandbox?](https://docs.docker.com/ai/sandboxes/faq/#how-do-i-set-custom-environment-variables-inside-a-sandbox).
 
+## Quick start
+
+```bash
+cd ~/sandbox/my-project      # the directory the agent may edit; the sandbox mounts it read-write
+for h in ollama.com pi.dev registry.ollama.ai; do sbx policy allow network "$h"; done
+sbx run avoinea/pi           # creates pi-my-project, then launches pi inside it
+```
+
+- Grant the network rules **before** the first launch. Without them `ollama launch pi`
+  cannot read its catalog, exits, and the sandbox ends up `stopped` — see
+  [Network Policy](#network-policy).
+- `sbx run avoinea/pi` launches the [kit](./pi/spec.yaml), so `~/workspace` points at the
+  project and `pi` starts in it. Later runs reattach with `sbx run --name pi-my-project`,
+  or just [`bin/pix`](./bin/pix) from the project directory.
+- Pick the model inside `pi` (`/model`), or create the sandbox with `PI_MODEL=… sbx run …`.
+- Without the kit, the template image does the same: `sbx run -t avoinea/sbx-ollama-pi shell [DIR]`,
+  or `-t avoinea/sbx-ollama-pi:docker` for the variant with its own Docker daemon (see
+  [The Images](#the-images)).
+
+On first launch `ollama signin` prompts for your ollama.com account. After that `pi` starts with
+`deepseek-v4.1-flash:1017-cloud` at thinking level `max`; `/quit` drops you into a bash shell.
 
 ## The Images
 
@@ -58,23 +79,12 @@ The sandbox's network policy blocks outbound connections by default. The domains
 | `pi` itself (catalog, updates) | `sbx policy allow network pi.dev` |
 | Local models pulled in the sandbox | `sbx policy allow network registry.ollama.ai` |
 
-Grant them once, globally, and every sandbox created from this image inherits them:
+Per-sandbox rules do not carry over to a new sandbox, so grant them globally with the
+one-liner in [Quick start](#quick-start). `pix` prints the missing hosts before it creates a
+sandbox, and `sbx policy check network ollama.com:443` answers whether a host is allowed.
 
-```bash
-for h in ollama.com pi.dev registry.ollama.ai; do
-  sbx policy allow network "$h"
-done
-```
-
-Per-sandbox rules do not carry over: a sandbox created without them denies the
-catalog call, `ollama launch pi` exits and the sandbox ends up `stopped`, which
-looks like a broken Ollama. `pix` prints the missing hosts before creating a
-sandbox for that reason. `sbx policy check network ollama.com:443` tells you
-whether the current policy allows a host.
-
-`pi` also ships classifier (codemode) models served from `radius.pi.dev`; only
-approve it if you use them — a denial is not fatal and the catalog probe falls
-back.
+`pi` also ships classifier (codemode) models served from `radius.pi.dev`; approve it only if
+you use them — a denial is not fatal.
 
 Alternatively, use the Open preset to allow all traffic:
 ```bash
@@ -155,26 +165,6 @@ sbx run -e OLLAMA_HOST=http://host.docker.internal:11434 -t avoinea/sbx-ollama-p
 ```
 
 **Why `localhost:11434` in the policy?** The sbx proxy translates `host.docker.internal` to `localhost` before forwarding the request, so the network policy check is against `localhost` with the specific port.
-
-## Usage
-
-1. Install `sbx`: https://docs.docker.com/ai/sandboxes/
-
-2. Allow Ollama Cloud access (one-time):
-```bash
-sbx policy allow network ollama.com
-```
-
-3. Run the template image:
-```bash
-sbx run -t avoinea/sbx-ollama-pi shell [PROJECT_DIR]
-```
-_OR_ with in-sandbox Docker daemon:
-```bash
-sbx run -t avoinea/sbx-ollama-pi:docker shell [PROJECT_DIR]
-```
-
-On first launch, `ollama signin` will automatically prompt you to authenticate with your ollama.com account. After that, pi launches with `deepseek-v4.1-flash:1017-cloud` and thinking level `max`. When you `/quit` pi, you get a bash shell.
 
 ## Sandbox name and the `pi` kit
 
