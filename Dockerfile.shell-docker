@@ -6,7 +6,7 @@ USER root
 
 # Install dependencies for Ollama, nvm and Python
 RUN apt-get update \
-    && apt-get install -y curl ca-certificates gnupg zstd libatomic1 \
+    && apt-get install -y curl ca-certificates gnupg zstd libatomic1 iptables \
     && apt-get install -y python3 python3-venv python3-dev python3-pip python-is-python3 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
@@ -23,6 +23,24 @@ RUN ln -sf /usr/local/bin/uv /usr/local/bin/uvx && uvx --version
 
 # Install Ollama for local model serving (supports local models and cloud models like deepseek-v4.1-flash:1017-cloud)
 RUN curl -fsSL https://ollama.com/install.sh | sh
+
+# Opt-in T3 Connect: the helpers that make T3's managed cloudflared tunnel work
+# through the sandbox proxy. Installing them enables nothing: sbx-t3-connect
+# starts no process, adds no rule and writes no export until it is invoked.
+ARG SBX_T3_TOOLS=v0.2.0
+ARG SBX_T3_TOOLS_SHA256=feb37aec687a0fbb16cca7bdd481edae31c2b0859f31d166090e3fedd68524b6
+RUN set -eu; \
+    curl -fsSL -o /tmp/tools.tgz \
+      "https://github.com/avoinea/sbx-t3-tools/releases/download/${SBX_T3_TOOLS}/sbx-t3-tools-${SBX_T3_TOOLS#v}.tar.gz"; \
+    echo "${SBX_T3_TOOLS_SHA256}  /tmp/tools.tgz" | sha256sum -c -; \
+    tar -xzf /tmp/tools.tgz -C /tmp; \
+    sh "/tmp/sbx-t3-tools-${SBX_T3_TOOLS#v}/sandbox/install.sh"; \
+    rm -rf /tmp/tools.tgz "/tmp/sbx-t3-tools-${SBX_T3_TOOLS#v}"
+
+# The helpers must stay inert: no http2 export and no helper process at build time.
+RUN ! grep -q TUNNEL_TRANSPORT_PROTOCOL /etc/sandbox-persistent.sh \
+    && ! pgrep -f "dns-shim\.py" \
+    && sbx-t3-connect --help > /dev/null
 
 USER agent
 

@@ -10,7 +10,7 @@ ___
 
 ## The Images
 
-The [Dockerfile](./Dockerfile) extends the `shell` template, installs [Ollama](https://ollama.com), [nvm](https://github.com/nvm-sh/nvm) with Node.js 22 and 24, and `pi`, plus `t3` for [T3 Code](#using-with-t3-code). It also makes Python usable out of the box (see [Python](#python)). Finally it tweaks `~/.bashrc` to auto-launch `pi` via `ollama launch pi`. The default model is `deepseek-v4.1-flash:1017-cloud` from Ollama with thinking level set to `max` (see [settings.json](./settings.json) and [models.json](./models.json)).
+The [Dockerfile](./Dockerfile) extends the `shell` template, installs [Ollama](https://ollama.com), [nvm](https://github.com/nvm-sh/nvm) with Node.js 22 and 24, and `pi`, plus `t3` for [T3 Code](#using-with-t3-code) and `iptables` for the opt-in T3 Connect bridge. It also makes Python usable out of the box (see [Python](#python)). Finally it tweaks `~/.bashrc` to auto-launch `pi` via `ollama launch pi`. The default model is `deepseek-v4.1-flash:1017-cloud` from Ollama with thinking level set to `max` (see [settings.json](./settings.json) and [models.json](./models.json)).
 
 Published on Docker Hub:
 - `avoinea/sbx-ollama-pi`
@@ -249,7 +249,28 @@ To use a host Ollama instead, allow `localhost:11434` and start the sandbox with
 ### Two things not to do
 
 - **Don't add the `t3code` kit** (`--kit docker.io/sbx/t3code-kit:latest`). It installs `t3` as root into an npm prefix this image doesn't have and aborts sandbox creation with `t3: Too many levels of symbolic links`. `t3` is already in the image.
-- **Don't use T3 Connect (`t3 connect`) from inside a sandbox.** That path needs outbound TCP 7844 (QUIC/UDP egress is disabled in `sbx`), an allow rule for the `h2.cftunnel.com` SNI the tunnel client dials, and SRV DNS records the sandbox resolver doesn't serve — and the sandbox has to stay running. The SSH environment above needs none of it.
+- **Don't expect T3 Connect (`t3 connect`) to work untouched.** That path needs outbound TCP 7844 (QUIC/UDP egress is disabled in `sbx`), an allow rule for the `h2.cftunnel.com` SNI the tunnel client dials, and SRV DNS records the sandbox resolver doesn't serve. The image ships the bridge for it — see [Remote access from a phone](#remote-access-from-a-phone) — but the SSH environment above needs none of that and is the simpler choice.
+
+### Remote access from a phone
+
+Two ways to drive this sandbox from T3 Code mobile, both from
+[`sbx-t3-tools`](https://github.com/avoinea/sbx-t3-tools):
+
+- **Inside your tailnet** — `sbx-t3-remote start shell-myproject --pair` on the host.
+  It forwards the sandbox `t3 serve` over SSH and serves it with Tailscale Serve;
+  the sandbox egress policy is untouched and nothing leaves the tailnet.
+- **Through T3 Connect** — `sbx-t3-connect enable`, run **inside** the sandbox. This
+  is opt-in: the image installs the helpers in `/opt/t3-connect` but starts nothing.
+  `enable` raises the sbx approval prompts for the tunnel hosts, starts a DNS shim and
+  a 7844 relay in front of the egress proxy, and links the environment. While linked,
+  the sandbox server is reachable through T3's cloud, so `sbx-t3-connect disable` when
+  you stop. `sbx-t3-connect status` reports the state and exits 0 only when every
+  piece is in place.
+
+The bridge needs `iptables` for the two redirects, plus `clerk.t3.codes:443`,
+`relay.t3.codes:443`, `region1/2.v2.argotunnel.com:7844` and `h2.cftunnel.com:7844`
+for the tunnel itself. `enable` asks for those, so they land in this sandbox's
+policy rather than in the image.
 
 ## Node.js Versions
 
