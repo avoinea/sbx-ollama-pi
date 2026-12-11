@@ -7,9 +7,30 @@
 
 SBX_NAME="${PIX_NAME:-pi-$(basename "$(pwd)")}"
 SBX_KIT="${PIX_KIT:-avoinea/pi}"
+HOSTS="ollama.com pi.dev registry.ollama.ai"
+
+# Name the hosts a new sandbox still needs, so a denied launch does not look
+# like a broken ollama: the agent exits and the sandbox ends up stopped.
+missing_hosts() {
+  local host missing=""
+  for host in $HOSTS; do
+    if ! sbx policy check network "$host:443" >/dev/null 2>&1; then
+      missing="$missing $host"
+    fi
+  done
+  printf '%s' "${missing# }"
+}
 
 if sbx ls -q 2>/dev/null | grep -qx "$SBX_NAME"; then
   exec sbx run --name "$SBX_NAME"
 else
+  missing=$(missing_hosts)
+  if [ -n "$missing" ]; then
+    printf 'note: this sandbox cannot reach%s. Grant it before launching, or the\n' "$(printf ' %s' $missing)" >&2
+    printf '      agent exits and the sandbox shows as stopped:\n' >&2
+    for host in $missing; do
+      printf '        sbx policy allow network %s\n' "$host" >&2
+    done
+  fi
   exec sbx run --name "$SBX_NAME" "$SBX_KIT" "$@"
 fi

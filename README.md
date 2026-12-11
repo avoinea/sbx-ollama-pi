@@ -55,6 +55,26 @@ The sandbox's network policy blocks outbound connections by default. The domains
 |-------|------------|
 | In-image Ollama (cloud models) | `sbx policy allow network ollama.com` |
 | Host Ollama via `OLLAMA_URL` | `sbx policy allow network localhost:11434` |
+| `pi` itself (catalog, updates) | `sbx policy allow network pi.dev` |
+| Local models pulled in the sandbox | `sbx policy allow network registry.ollama.ai` |
+
+Grant them once, globally, and every sandbox created from this image inherits them:
+
+```bash
+for h in ollama.com pi.dev registry.ollama.ai; do
+  sbx policy allow network "$h"
+done
+```
+
+Per-sandbox rules do not carry over: a sandbox created without them denies the
+catalog call, `ollama launch pi` exits and the sandbox ends up `stopped`, which
+looks like a broken Ollama. `pix` prints the missing hosts before creating a
+sandbox for that reason. `sbx policy check network ollama.com:443` tells you
+whether the current policy allows a host.
+
+`pi` also ships classifier (codemode) models served from `radius.pi.dev`; only
+approve it if you use them — a denial is not fatal and the catalog probe falls
+back.
 
 Alternatively, use the Open preset to allow all traffic:
 ```bash
